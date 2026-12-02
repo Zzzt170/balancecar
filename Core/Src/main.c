@@ -65,11 +65,11 @@ void SystemClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
-void printferroAck()
+void CheckAck()
 {
-  if (ackbit == 1) 
+  if (status != MPU_OK)
   {
-    HAL_UART_Transmit(&huart1, (uint8_t *)ack, strlen(ack),HAL_MAX_DELAY);
+    HAL_UART_Transmit(&huart1, &status, 1, HAL_MAX_DELAY);
   }
 }
 
@@ -107,22 +107,9 @@ int main(void)
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
 
-  I2C_Start();
-  I2C_SendByte(0xD0);  //从机地址加写位
-  ackbit = I2C_ReadAck();
-  printferroAck();
-  I2C_SendByte(0x75);  //寄存器地址
-  ackbit = I2C_ReadAck();
-  printferroAck();
-  I2C_Start();
-  I2C_SendByte(0xD1);  //从机地址加读位
-  ackbit = I2C_ReadAck();
-  printferroAck();
-  receivebyte = I2C_ReadByte();
-  I2C_SendAck(1);
-  I2C_Stop();
-
-  HAL_UART_Transmit(&huart1, &receivebyte, 1, HAL_MAX_DELAY);
+  uint8_t receiveByte;
+  MPU6050_RedaReg(0x75, &receiveByte);
+  HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
 
   /* USER CODE END 2 */
 
