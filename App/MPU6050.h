@@ -12,5 +12,6 @@ typedef enum{
 }MPU_STATUS;
 
 MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *receiveByte);
+MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte);
 
 #endif

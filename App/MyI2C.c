@@ -96,11 +96,6 @@ uint8_t I2C_ReadAck()
     I2C_W_SCL(1);
     AckBit = I2C_R_SDA();
     I2C_W_SCL(0);           /*自己漏了拉低SCL这一步*/
-    if (AckBit == 1)
-    {
-        
-    }
-
     return AckBit;
 }
 

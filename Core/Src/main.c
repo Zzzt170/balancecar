@@ -28,6 +28,7 @@
 #include "MyI2C.h"
 #include "MPU6050.h"
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h> 
 /* USER CODE END Includes */
 
@@ -106,10 +107,25 @@ int main(void)
   MX_GPIO_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
-
   uint8_t receiveByte;
-  MPU6050_RedaReg(0x75, &receiveByte);
+  uint8_t buf[2];
+  char text[16];
+  //MPU6050_RedaReg(0x75, &receiveByte);      //读取who am i
+  MPU6050_RedaReg(0x6B, &receiveByte);    //读取电源管理寄存器
   HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
+  MPU6050_WriteReg(0x6B,0X01);    //解除睡眠模式
+  MPU6050_RedaReg(0x6B, &receiveByte);    //读取电源管理寄存器
+  HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
+
+  MPU6050_RedaReg(0x3F, &buf[0]);  //读z轴高8位
+  MPU6050_RedaReg(0x40, &buf[1]);  //读z轴低8位
+  int16_t az_raw = ((int16_t)buf[0] << 8) | buf[1];
+
+  int len = sniprintf(text, sizeof(text), "%d\r\n", (int)az_raw);
+
+  if (len < 16) {
+    HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多
+  }
 
   /* USER CODE END 2 */
 
