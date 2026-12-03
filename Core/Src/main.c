@@ -108,9 +108,10 @@ int main(void)
   MX_GPIO_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
+
   uint8_t receiveByte;
-  uint8_t buf[2];
-  char text[16];
+  uint8_t buf[6];
+  char text[40];
   //MPU6050_RedaReg(0x75, &receiveByte);      //读取who am i
   MPU6050_RedaReg(0x6B, &receiveByte);    //读取电源管理寄存器
   HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
@@ -124,13 +125,15 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    MPU6050_RedaAz(&buf[0], &buf[1]);
+    MPU6050_ReadAxyz(&buf[0], &buf[1], &buf[2], &buf[3], &buf[4], &buf[5]);
 
-    int16_t az_raw = ((int16_t)buf[0] << 8) | buf[1];
+    int16_t ax_raw = ((int16_t)buf[0] << 8) | buf[1];
+    int16_t ay_raw = ((int16_t)buf[2] << 8) | buf[3];
+    int16_t az_raw = ((int16_t)buf[4] << 8) | buf[5];
 
-    int len = sniprintf(text, sizeof(text), "%d\r\n", (int)az_raw);
+    int len = sniprintf(text, sizeof(text), "ax:%d ay:%d az:%d\r\n", (int)ax_raw,(int)ay_raw,(int)az_raw);
 
-    if (len < 16) 
+    if (len < 40) 
     {
       HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多
     }

@@ -67,11 +67,11 @@ MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte)
 }
 
 
-MPU_STATUS MPU6050_RedaAz(uint8_t *H_Data,uint8_t *L_Data)
+MPU_STATUS MPU6050_ReadAxyz(uint8_t *XH_Data,uint8_t *XL_Data,uint8_t *YH_Data,uint8_t *YL_Data,uint8_t *ZH_Data,uint8_t *ZL_Data)
 {
     uint8_t ackbit;
     I2C_Start();
-    I2C_SendByte(0XD0);
+    I2C_SendByte(0XD0);   //从机地址写
     ackbit = I2C_ReadAck();
     if (ackbit != 0)         
     {
@@ -79,7 +79,7 @@ MPU_STATUS MPU6050_RedaAz(uint8_t *H_Data,uint8_t *L_Data)
         return MPU_SLAVE_ADDR_NACK;
     }
 
-    I2C_SendByte(0x3F);
+    I2C_SendByte(0x3B);     //寄存器地址
     ackbit = I2C_ReadAck();
     if (ackbit != 0)                  
     {
@@ -88,7 +88,7 @@ MPU_STATUS MPU6050_RedaAz(uint8_t *H_Data,uint8_t *L_Data)
     }
 
     I2C_Start();
-    I2C_SendByte(0XD1);
+    I2C_SendByte(0XD1);     //从机地址读
     ackbit = I2C_ReadAck();
     if (ackbit != 0) 
     {
@@ -96,9 +96,17 @@ MPU_STATUS MPU6050_RedaAz(uint8_t *H_Data,uint8_t *L_Data)
        return MPU_READ_REG_NACK;
     }   
 
-    *H_Data = I2C_ReadByte();
+    *XH_Data = I2C_ReadByte();
     I2C_SendAck(0);     
-    *L_Data = I2C_ReadByte();
+    *XL_Data = I2C_ReadByte();
+    I2C_SendAck(0);
+    *YH_Data = I2C_ReadByte();
+    I2C_SendAck(0);     
+    *YL_Data = I2C_ReadByte(); 
+    I2C_SendAck(0);    
+    *ZH_Data = I2C_ReadByte();
+    I2C_SendAck(0);
+    *ZL_Data = I2C_ReadByte();
     I2C_SendAck(1);
     I2C_Stop();
     

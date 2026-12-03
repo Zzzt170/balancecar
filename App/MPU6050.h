@@ -11,8 +11,9 @@ typedef enum{
     MPU_OK
 }MPU_STATUS;
 
+
 MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *receiveByte);
 MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte);
-MPU_STATUS MPU6050_RedaAz(uint8_t *H_Data,uint8_t *L_Data);
+MPU_STATUS MPU6050_ReadAxyz(uint8_t *XH_Data,uint8_t *XL_Data,uint8_t *YH_Data,uint8_t *YL_Data,uint8_t *ZH_Data,uint8_t *ZL_Data);
 
 #endif
