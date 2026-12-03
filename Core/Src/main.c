@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "stm32f1xx_hal.h"
 #include "stm32f1xx_hal_def.h"
 #include "stm32f1xx_hal_uart.h"
 #include "usart.h"
@@ -117,22 +118,24 @@ int main(void)
   MPU6050_RedaReg(0x6B, &receiveByte);    //读取电源管理寄存器
   HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
 
-  MPU6050_RedaReg(0x3F, &buf[0]);  //读z轴高8位
-  MPU6050_RedaReg(0x40, &buf[1]);  //读z轴低8位
-  int16_t az_raw = ((int16_t)buf[0] << 8) | buf[1];
-
-  int len = sniprintf(text, sizeof(text), "%d\r\n", (int)az_raw);
-
-  if (len < 16) {
-    HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多
-  }
-
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+    MPU6050_RedaAz(&buf[0], &buf[1]);
+
+    int16_t az_raw = ((int16_t)buf[0] << 8) | buf[1];
+
+    int len = sniprintf(text, sizeof(text), "%d\r\n", (int)az_raw);
+
+    if (len < 16) 
+    {
+      HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多
+    }
+
+    HAL_Delay(200);  //延时200ms
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

@@ -65,3 +65,42 @@ MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte)
     I2C_Stop();
     return MPU_OK;
 }
+
+
+MPU_STATUS MPU6050_RedaAz(uint8_t *H_Data,uint8_t *L_Data)
+{
+    uint8_t ackbit;
+    I2C_Start();
+    I2C_SendByte(0XD0);
+    ackbit = I2C_ReadAck();
+    if (ackbit != 0)         
+    {
+        I2C_Stop();
+        return MPU_SLAVE_ADDR_NACK;
+    }
+
+    I2C_SendByte(0x3F);
+    ackbit = I2C_ReadAck();
+    if (ackbit != 0)                  
+    {
+        I2C_Stop();
+        return MPU_REG_ADDR_NACK;
+    }
+
+    I2C_Start();
+    I2C_SendByte(0XD1);
+    ackbit = I2C_ReadAck();
+    if (ackbit != 0) 
+    {
+        I2C_Stop();
+       return MPU_READ_REG_NACK;
+    }   
+
+    *H_Data = I2C_ReadByte();
+    I2C_SendAck(0);     
+    *L_Data = I2C_ReadByte();
+    I2C_SendAck(1);
+    I2C_Stop();
+    
+    return MPU_OK;
+}
