@@ -11,9 +11,29 @@ typedef enum{
     MPU_OK
 }MPU_STATUS;
 
+typedef struct      //a = Accelerometer（加速度计） g = Gyroscope（陀螺仪）
+{
+    int16_t ax;
+    int16_t ay;
+    int16_t az;
+    int16_t gx;
+    int16_t gy;
+    int16_t gz;
+}MPU6050_RawData;
 
-MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *receiveByte);
+typedef struct
+{
+    float ax;
+    float ay;
+    float az;
+    float gx;
+    float gy;
+    float gz;
+}MPU6050_PhysicalData;
+
+MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *buf,uint8_t len);
 MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte);
-MPU_STATUS MPU6050_ReadAxyz(uint8_t *XH_Data,uint8_t *XL_Data,uint8_t *YH_Data,uint8_t *YL_Data,uint8_t *ZH_Data,uint8_t *ZL_Data);
-
+int16_t MPU6050_ConvertToInt16(uint8_t buf1,uint8_t buf2);
+MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata);
+void MPU6050_ConvertRawToPhysicalUnits(MPU6050_RawData rawdata,MPU6050_PhysicalData *PhysicalUnits);
 #endif

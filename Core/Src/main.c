@@ -110,13 +110,14 @@ int main(void)
   /* USER CODE BEGIN 2 */
 
   uint8_t receiveByte;
-  uint8_t buf[6];
-  char text[40];
+  char text[128];
+  MPU6050_RawData rawdata;
+  MPU6050_PhysicalData PhysicalData;
   //MPU6050_RedaReg(0x75, &receiveByte);      //读取who am i
-  MPU6050_RedaReg(0x6B, &receiveByte);    //读取电源管理寄存器
+  MPU6050_RedaReg(0x6B, &receiveByte,1);    //读取电源管理寄存器
   HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
   MPU6050_WriteReg(0x6B,0X01);    //解除睡眠模式
-  MPU6050_RedaReg(0x6B, &receiveByte);    //读取电源管理寄存器
+  MPU6050_RedaReg(0x6B, &receiveByte,1);    //读取电源管理寄存器
   HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
 
   /* USER CODE END 2 */
@@ -125,20 +126,23 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    MPU6050_ReadAxyz(&buf[0], &buf[1], &buf[2], &buf[3], &buf[4], &buf[5]);
-
-    int16_t ax_raw = ((int16_t)buf[0] << 8) | buf[1];
-    int16_t ay_raw = ((int16_t)buf[2] << 8) | buf[3];
-    int16_t az_raw = ((int16_t)buf[4] << 8) | buf[5];
-
-    int len = sniprintf(text, sizeof(text), "ax:%d ay:%d az:%d\r\n", (int)ax_raw,(int)ay_raw,(int)az_raw);
-
-    if (len < 40) 
+    if (MPU6050_ReadRawData(&rawdata) == MPU_OK)
     {
-      HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多
+      MPU6050_ConvertRawToPhysicalUnits(rawdata, &PhysicalData);
+
+      //int len = sniprintf(text, sizeof(text), "ax:%d ay:%d az:%d gx:%d gy:%d gz:%d\r\n", (int)rawdata.ax,(int)rawdata.ay,(int)rawdata.az,(int)rawdata.gx,(int)rawdata.gy,(int)rawdata.gz);
+
+      //int len = snprintf(text, sizeof(text), "ax:%.3f ay:%.3f az:%.3f gx:%.3f gy:%.3f gz:%.3f\r\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz);
+
+      int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz);
+
+      if (len < 128) 
+      {
+        HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多 结果是这块板子坏了 换过板子读数正常
+      }      
     }
 
-    HAL_Delay(200);  //延时200ms
+    HAL_Delay(20);  //延时200ms
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

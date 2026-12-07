@@ -4,7 +4,14 @@
 #include <stdint.h>
 #include <sys/types.h>
 
-MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *receiveByte)
+/*当更改了量程之后只需要更改宏定义就好了，就不需要到具体函数里逐一更改量程*/
+#define ACCEL_LSB_PER_G      16384.0f   /* ±2g */
+#define GYRO_LSB_PER_DPS     131.0f     /* ±250°/s */
+
+/*进一步优化了该函数，可以实现通用的寄存器读取，传入数组的首地址*/
+/*uint8_t *buf 对编译器来说只是一个地址，它并不知道这个地址指向的是一个数组的首元素，还是一个单独的变量。你传入 &receiveByte 和传入 buf[14] 的数组名，在函数里完全一样
+如果len等于1，函数里 buf[0] 就是 receiveByte，等价于 receiveByte = I2C_ReadByte();*/
+MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *buf,uint8_t len)
 {
     uint8_t ackbit;
     I2C_Start();
@@ -33,10 +40,13 @@ MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *receiveByte)
        return MPU_READ_REG_NACK;
     }   
 
-    *receiveByte = I2C_ReadByte();
-    I2C_SendAck(1);      /*漏掉了这两步*/
+    for (int i = 0; i < len; i ++) 
+    {
+        buf[i] = I2C_ReadByte();
+        I2C_SendAck(i == len - 1);
+    }
+
     I2C_Stop();
-    
     return MPU_OK;
 }
 
@@ -47,18 +57,21 @@ MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte)
     I2C_SendByte(0XD0);
     ackbit = I2C_ReadAck();
     if (ackbit != 0) {
+        I2C_Stop();
         return MPU_SLAVE_ADDR_NACK;
     }
 
     I2C_SendByte(reg);
     ackbit = I2C_ReadAck();
     if (ackbit != 0) {
+        I2C_Stop();
         return MPU_REG_ADDR_NACK;
     }
 
     I2C_SendByte(sendByte);
     ackbit = I2C_ReadAck();
     if (ackbit != 0) {
+        I2C_Stop();
         return MPU_WRITE_REG_NACK;
     }
 
@@ -66,9 +79,17 @@ MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte)
     return MPU_OK;
 }
 
-
-MPU_STATUS MPU6050_ReadAxyz(uint8_t *XH_Data,uint8_t *XL_Data,uint8_t *YH_Data,uint8_t *YL_Data,uint8_t *ZH_Data,uint8_t *ZL_Data)
+int16_t MPU6050_ConvertToInt16(uint8_t buf1,uint8_t buf2)
 {
+    return (int16_t)(((int16_t)buf1 << 8) | buf2);
+}
+
+MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata)
+{
+    /*加速度计寄存器和温度寄存器以及陀螺仪寄存器 三者的地址是连续的*/
+    /*为了使数据的实时性，需要在调用一次函数里读取完这一时刻的加速度和陀螺仪*/
+    /*ai:MPU6050 内部有数据寄存器更新机制，连续读取可以保证这一组传感器数据来自同一个采样时刻,保证时间的一致性*/
+    uint8_t buf[14];
     uint8_t ackbit;
     I2C_Start();
     I2C_SendByte(0XD0);   //从机地址写
@@ -96,19 +117,69 @@ MPU_STATUS MPU6050_ReadAxyz(uint8_t *XH_Data,uint8_t *XL_Data,uint8_t *YH_Data,u
        return MPU_READ_REG_NACK;
     }   
 
-    *XH_Data = I2C_ReadByte();
-    I2C_SendAck(0);     
-    *XL_Data = I2C_ReadByte();
+/*你会发现这样的代码会很长显得很难看，既然是重复的动作，我们可以使用for循环来*/
+/*  buf[0] = I2C_ReadByte();      //ACCEL_XOUT_H
+    I2C_SendAck(0);       
+    buf[1] = I2C_ReadByte();      //ACCEL_XOUT_L  
     I2C_SendAck(0);
-    *YH_Data = I2C_ReadByte();
+    buf[2] = I2C_ReadByte();      //ACCEL_YOUT_H
     I2C_SendAck(0);     
-    *YL_Data = I2C_ReadByte(); 
+    buf[3] = I2C_ReadByte();      //ACCEL_YOUT_L
     I2C_SendAck(0);    
-    *ZH_Data = I2C_ReadByte();
+    buf[4] = I2C_ReadByte();      //ACCEL_ZOUT_H
     I2C_SendAck(0);
-    *ZL_Data = I2C_ReadByte();
-    I2C_SendAck(1);
-    I2C_Stop();
+    buf[5] = I2C_ReadByte();      //ACCEL_ZOUT_L
+    I2C_SendAck(0);
+
+    I2C_ReadByte();             //跳过了两个温度测量寄存器
+    I2C_SendAck(0); 
+    I2C_ReadByte();
+    I2C_SendAck(0);
+
+    buf[6] = I2C_ReadByte();      //GYRO_XOUT_H
+    I2C_SendAck(0);     
+    buf[7] = I2C_ReadByte();      //GYRO_XOUT_L
+    I2C_SendAck(0);
+    buf[8] = I2C_ReadByte();      //GYRO_YOUT_H
+    I2C_SendAck(0);     
+    buf[9] = I2C_ReadByte();      //GYRO_YOUT_L
+    I2C_SendAck(0);    
+    buf[10] = I2C_ReadByte();     //GYRO_ZOUT_H
+    I2C_SendAck(0);
+    buf[11] = I2C_ReadByte();     //GYRO_ZOUT_L */
+
+    for (int i = 0; i < 14; i ++)   //读取
+    {
+        buf[i] = I2C_ReadByte();
+        /*其实可以直接一段话 I2C_SendAck(i == 13);  当i = 13 返回值是1，当i不等于13的时候 返回值就为0*/
+        if (i != 13) 
+        {
+            I2C_SendAck(0);  
+        }
+        else {
+            I2C_SendAck(1);
+        }
+    }
+
+    I2C_Stop();   
+    
+    rawdata->ax= MPU6050_ConvertToInt16(buf[0],buf[1]);
+    rawdata->ay= MPU6050_ConvertToInt16(buf[2],buf[3]);
+    rawdata->az= MPU6050_ConvertToInt16(buf[4],buf[5]);
+    rawdata->gx= MPU6050_ConvertToInt16(buf[8],buf[9]);
+    rawdata->gy= MPU6050_ConvertToInt16(buf[10],buf[11]);
+    rawdata->gz= MPU6050_ConvertToInt16(buf[12],buf[13]);
     
     return MPU_OK;
+}
+
+void MPU6050_ConvertRawToPhysicalUnits(MPU6050_RawData rawdata,MPU6050_PhysicalData *PhysicalUnits)
+{
+    PhysicalUnits->ax = rawdata.ax / ACCEL_LSB_PER_G;
+    PhysicalUnits->ay = rawdata.ay / ACCEL_LSB_PER_G;
+    PhysicalUnits->az = rawdata.az / ACCEL_LSB_PER_G;
+
+    PhysicalUnits->gx = rawdata.gx / GYRO_LSB_PER_DPS;
+    PhysicalUnits->gy = rawdata.gy / GYRO_LSB_PER_DPS;
+    PhysicalUnits->gz = rawdata.gz / GYRO_LSB_PER_DPS;
 }
