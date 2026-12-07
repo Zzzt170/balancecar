@@ -1,12 +1,12 @@
 #include "stm32f1xx_hal.h"
 #include "MyI2C.h"
+#include "stm32f1xx_hal_def.h"
 #include "MPU6050.h"
 #include <stdint.h>
 #include <sys/types.h>
 
-/*当更改了量程之后只需要更改宏定义就好了，就不需要到具体函数里逐一更改量程*/
-#define ACCEL_LSB_PER_G      16384.0f   /* ±2g */
-#define GYRO_LSB_PER_DPS     131.0f     /* ±250°/s */
+static float accel_lsb_per_g = 16384.0f; /* ±2g */
+static float gyro_lsb_per_dps = 131.0f;  /* ±250°/s */
 
 /*进一步优化了该函数，可以实现通用的寄存器读取，传入数组的首地址*/
 /*uint8_t *buf 对编译器来说只是一个地址，它并不知道这个地址指向的是一个数组的首元素，还是一个单独的变量。你传入 &receiveByte 和传入 buf[14] 的数组名，在函数里完全一样
@@ -50,6 +50,7 @@ MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *buf,uint8_t len)
     return MPU_OK;
 }
 
+/*写寄存器*/
 MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte)
 {
     uint8_t ackbit;
@@ -79,6 +80,7 @@ MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte)
     return MPU_OK;
 }
 
+/*将读取到的高8位和低8位数据合成16位有符号数*/
 int16_t MPU6050_ConvertToInt16(uint8_t buf1,uint8_t buf2)
 {
     return (int16_t)(((int16_t)buf1 << 8) | buf2);
@@ -89,6 +91,7 @@ MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata)
     /*加速度计寄存器和温度寄存器以及陀螺仪寄存器 三者的地址是连续的*/
     /*为了使数据的实时性，需要在调用一次函数里读取完这一时刻的加速度和陀螺仪*/
     /*ai:MPU6050 内部有数据寄存器更新机制，连续读取可以保证这一组传感器数据来自同一个采样时刻,保证时间的一致性*/
+#if 0
     uint8_t buf[14];
     uint8_t ackbit;
     I2C_Start();
@@ -117,37 +120,6 @@ MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata)
        return MPU_READ_REG_NACK;
     }   
 
-/*你会发现这样的代码会很长显得很难看，既然是重复的动作，我们可以使用for循环来*/
-/*  buf[0] = I2C_ReadByte();      //ACCEL_XOUT_H
-    I2C_SendAck(0);       
-    buf[1] = I2C_ReadByte();      //ACCEL_XOUT_L  
-    I2C_SendAck(0);
-    buf[2] = I2C_ReadByte();      //ACCEL_YOUT_H
-    I2C_SendAck(0);     
-    buf[3] = I2C_ReadByte();      //ACCEL_YOUT_L
-    I2C_SendAck(0);    
-    buf[4] = I2C_ReadByte();      //ACCEL_ZOUT_H
-    I2C_SendAck(0);
-    buf[5] = I2C_ReadByte();      //ACCEL_ZOUT_L
-    I2C_SendAck(0);
-
-    I2C_ReadByte();             //跳过了两个温度测量寄存器
-    I2C_SendAck(0); 
-    I2C_ReadByte();
-    I2C_SendAck(0);
-
-    buf[6] = I2C_ReadByte();      //GYRO_XOUT_H
-    I2C_SendAck(0);     
-    buf[7] = I2C_ReadByte();      //GYRO_XOUT_L
-    I2C_SendAck(0);
-    buf[8] = I2C_ReadByte();      //GYRO_YOUT_H
-    I2C_SendAck(0);     
-    buf[9] = I2C_ReadByte();      //GYRO_YOUT_L
-    I2C_SendAck(0);    
-    buf[10] = I2C_ReadByte();     //GYRO_ZOUT_H
-    I2C_SendAck(0);
-    buf[11] = I2C_ReadByte();     //GYRO_ZOUT_L */
-
     for (int i = 0; i < 14; i ++)   //读取
     {
         buf[i] = I2C_ReadByte();
@@ -162,7 +134,14 @@ MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata)
     }
 
     I2C_Stop();   
-    
+#else             /*写了通用的读寄存器函数 就可以直接复用他*/
+    uint8_t buf[14];        
+    MPU_STATUS  statu;
+    statu = MPU6050_RedaReg(0X3b, buf, 14);
+    if (statu != MPU_OK) {
+        return statu;
+    }    
+#endif
     rawdata->ax= MPU6050_ConvertToInt16(buf[0],buf[1]);
     rawdata->ay= MPU6050_ConvertToInt16(buf[2],buf[3]);
     rawdata->az= MPU6050_ConvertToInt16(buf[4],buf[5]);
@@ -173,13 +152,77 @@ MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata)
     return MPU_OK;
 }
 
+/*将原始数值转换成有单位的物理量*/
 void MPU6050_ConvertRawToPhysicalUnits(MPU6050_RawData rawdata,MPU6050_PhysicalData *PhysicalUnits)
 {
-    PhysicalUnits->ax = rawdata.ax / ACCEL_LSB_PER_G;
-    PhysicalUnits->ay = rawdata.ay / ACCEL_LSB_PER_G;
-    PhysicalUnits->az = rawdata.az / ACCEL_LSB_PER_G;
+    PhysicalUnits->ax = rawdata.ax / accel_lsb_per_g;
+    PhysicalUnits->ay = rawdata.ay / accel_lsb_per_g;
+    PhysicalUnits->az = rawdata.az / accel_lsb_per_g;
 
-    PhysicalUnits->gx = rawdata.gx / GYRO_LSB_PER_DPS;
-    PhysicalUnits->gy = rawdata.gy / GYRO_LSB_PER_DPS;
-    PhysicalUnits->gz = rawdata.gz / GYRO_LSB_PER_DPS;
+    PhysicalUnits->gx = rawdata.gx / gyro_lsb_per_dps;
+    PhysicalUnits->gy = rawdata.gy / gyro_lsb_per_dps;
+    PhysicalUnits->gz = rawdata.gz / gyro_lsb_per_dps;
 }
+
+/*设置量程*/
+MPU_STATUS MPU6050_SetAccelRange(MPU_AccelFullScaleRange range)
+{
+    MPU_STATUS statu;
+    statu = MPU6050_WriteReg(0x1C, (uint8_t)range);
+    if (statu != MPU_OK) {
+        return statu;
+    }
+
+    switch (range)
+    {
+        case Range_2g:
+            accel_lsb_per_g = 16384.0f;
+            break;
+
+        case Range_4g:
+            accel_lsb_per_g = 8192.0f;
+            break;
+
+        case Range_8g:
+            accel_lsb_per_g = 4096.0f;
+            break;
+
+        case Range_16g:
+            accel_lsb_per_g = 2048.0f;
+            break;
+    }
+
+    return statu;
+}
+
+/*设置陀螺仪量程*/
+MPU_STATUS MPU6050_SetGyroRange(MPU_GyroFullScaleRange range)
+{
+    MPU_STATUS statu;
+    statu = MPU6050_WriteReg(0x1B, (uint8_t)range);
+    if (statu != MPU_OK) {
+        return statu;
+    }
+
+    switch (range)
+    {
+        case Range_250:
+            gyro_lsb_per_dps = 131.0f;
+            break;
+
+        case Range_500:
+            gyro_lsb_per_dps = 65.5f;
+            break;
+
+        case Range_1000:
+            gyro_lsb_per_dps = 32.8f;
+            break;
+
+        case Range_2000:
+            gyro_lsb_per_dps = 16.4f;
+            break;
+    }
+
+    return statu;
+}
+

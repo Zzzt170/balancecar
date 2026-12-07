@@ -119,6 +119,8 @@ int main(void)
   MPU6050_WriteReg(0x6B,0X01);    //解除睡眠模式
   MPU6050_RedaReg(0x6B, &receiveByte,1);    //读取电源管理寄存器
   HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
+  MPU6050_SetAccelRange(Range_2g);
+  MPU6050_SetGyroRange(Range_500);
 
   /* USER CODE END 2 */
 
@@ -130,10 +132,16 @@ int main(void)
     {
       MPU6050_ConvertRawToPhysicalUnits(rawdata, &PhysicalData);
 
+      /*打印原始数据*/
       //int len = sniprintf(text, sizeof(text), "ax:%d ay:%d az:%d gx:%d gy:%d gz:%d\r\n", (int)rawdata.ax,(int)rawdata.ay,(int)rawdata.az,(int)rawdata.gx,(int)rawdata.gy,(int)rawdata.gz);
 
+      /*打印原始数据到vofa的格式*/
+      //int len = sniprintf(text, sizeof(text), "%d,%d,%d,%d,%d,%d\n", (int)rawdata.ax,(int)rawdata.ay,(int)rawdata.az,(int)rawdata.gx,(int)rawdata.gy,(int)rawdata.gz);
+
+      /*打印物理量数据*/
       //int len = snprintf(text, sizeof(text), "ax:%.3f ay:%.3f az:%.3f gx:%.3f gy:%.3f gz:%.3f\r\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz);
 
+      /*打印物理量数据到vofa的格式*/
       int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz);
 
       if (len < 128) 

@@ -11,6 +11,20 @@ typedef enum{
     MPU_OK
 }MPU_STATUS;
 
+typedef enum{
+    Range_2g = 0x00,
+    Range_4g = 0x08,
+    Range_8g = 0x10,
+    Range_16g = 0x18
+}MPU_AccelFullScaleRange;
+
+typedef enum{
+    Range_250 = 0x00,
+    Range_500 = 0x08,
+    Range_1000 = 0x10,
+    Range_2000 = 0x18
+}MPU_GyroFullScaleRange;
+
 typedef struct      //a = Accelerometer（加速度计） g = Gyroscope（陀螺仪）
 {
     int16_t ax;
@@ -36,4 +50,8 @@ MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte);
 int16_t MPU6050_ConvertToInt16(uint8_t buf1,uint8_t buf2);
 MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata);
 void MPU6050_ConvertRawToPhysicalUnits(MPU6050_RawData rawdata,MPU6050_PhysicalData *PhysicalUnits);
+MPU_STATUS MPU6050_SetAccelRange(MPU_AccelFullScaleRange range);
+MPU_STATUS MPU6050_SetGyroRange(MPU_GyroFullScaleRange range);
+void MPU6050_GyroZeroBias(MPU6050_PhysicalData PhysicalData,float *bias_gx,float *bias_gy,float *bias_gz)
+
 #endif
