@@ -31,6 +31,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h> 
+#include <sys/_intsup.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -111,6 +112,7 @@ int main(void)
 
   uint8_t receiveByte;
   char text[128];
+  char text2[128];
   MPU6050_RawData rawdata;
   MPU6050_PhysicalData PhysicalData;
   //MPU6050_RedaReg(0x75, &receiveByte);      //读取who am i
@@ -121,6 +123,9 @@ int main(void)
   HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
   MPU6050_SetAccelRange(Range_2g);
   MPU6050_SetGyroRange(Range_500);
+
+  int i = 0;   /*用于测量零偏值*/
+  float bias_gx,bias_gy,bias_gz;
 
   /* USER CODE END 2 */
 
@@ -148,9 +153,28 @@ int main(void)
       {
         HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多 结果是这块板子坏了 换过板子读数正常
       }      
+
+      i++;
+
+      /*跳过刚上点时尚未稳定的数据*/
+      if (i > 50 && i < 1051)
+      {
+        MPU6050_GyroZeroBias(PhysicalData, &bias_gx, &bias_gy, &bias_gz);
+      }
+
+      if (i == 1051)
+      {
+        int len = snprintf(text2, sizeof(text2), "bias_gx:%.6f,bias_gy:%.6f,bias_gz:%.6f\n", bias_gx,bias_gy,bias_gz);
+
+        if (len < 128) 
+        {
+          HAL_UART_Transmit(&huart1, (uint8_t *)text2,(uint16_t)len, HAL_MAX_DELAY);
+        }         
+      }
+      
     }
 
-    HAL_Delay(20);  //延时200ms
+    HAL_Delay(20);  //延时20ms
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

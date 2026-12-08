@@ -226,3 +226,23 @@ MPU_STATUS MPU6050_SetGyroRange(MPU_GyroFullScaleRange range)
     return statu;
 }
 
+/*校准陀螺仪*/
+void MPU6050_GyroZeroBias(MPU6050_PhysicalData PhysicalData,float *bias_gx,float *bias_gy,float *bias_gz)
+{
+    static float sum_gx = 0.0f;
+    static float sum_gy = 0.0f;
+    static float sum_gz = 0.0f;
+    static uint16_t count = 0;
+
+    sum_gx += PhysicalData.gx;
+    sum_gy += PhysicalData.gy;
+    sum_gz += PhysicalData.gz;
+    count ++;
+
+    if (count == 1000)
+    {
+        *bias_gx = sum_gx / count;
+        *bias_gy = sum_gy / count;
+        *bias_gz = sum_gz / count; 
+    }
+}

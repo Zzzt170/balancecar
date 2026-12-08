@@ -52,6 +52,6 @@ MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata);
 void MPU6050_ConvertRawToPhysicalUnits(MPU6050_RawData rawdata,MPU6050_PhysicalData *PhysicalUnits);
 MPU_STATUS MPU6050_SetAccelRange(MPU_AccelFullScaleRange range);
 MPU_STATUS MPU6050_SetGyroRange(MPU_GyroFullScaleRange range);
-void MPU6050_GyroZeroBias(MPU6050_PhysicalData PhysicalData,float *bias_gx,float *bias_gy,float *bias_gz)
+void MPU6050_GyroZeroBias(MPU6050_PhysicalData PhysicalData,float *bias_gx,float *bias_gy,float *bias_gz);
 
 #endif
