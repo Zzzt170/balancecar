@@ -45,6 +45,13 @@ typedef struct
     float gz;
 }MPU6050_PhysicalData;
 
+typedef struct      /*陀螺仪零偏值*/
+{
+    float gx;
+    float gy;
+    float gz;
+}MPU6050_GyroBias;
+
 MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *buf,uint8_t len);
 MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte);
 int16_t MPU6050_ConvertToInt16(uint8_t buf1,uint8_t buf2);
@@ -52,6 +59,8 @@ MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata);
 void MPU6050_ConvertRawToPhysicalUnits(MPU6050_RawData rawdata,MPU6050_PhysicalData *PhysicalUnits);
 MPU_STATUS MPU6050_SetAccelRange(MPU_AccelFullScaleRange range);
 MPU_STATUS MPU6050_SetGyroRange(MPU_GyroFullScaleRange range);
-void MPU6050_GyroZeroBias(MPU6050_PhysicalData PhysicalData,float *bias_gx,float *bias_gy,float *bias_gz);
+MPU_STATUS MPU6050_GyroZeroBias();
+void MPU6050_CompensateGyro(MPU6050_PhysicalData *PhysicalData);
+void MPU6050_GetGyroBias(MPU6050_GyroBias *bias);
 
 #endif

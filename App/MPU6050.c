@@ -5,8 +5,15 @@
 #include <stdint.h>
 #include <sys/types.h>
 
+/*默认量程换算单位*/
 static float accel_lsb_per_g = 16384.0f; /* ±2g */
 static float gyro_lsb_per_dps = 131.0f;  /* ±250°/s */
+
+/*陀螺仪零偏值*/
+static float gyro_bias_gx = 0.0f;
+static float gyro_bias_gy = 0.0f;
+static float gyro_bias_gz = 0.0f;
+
 
 /*进一步优化了该函数，可以实现通用的寄存器读取，传入数组的首地址*/
 /*uint8_t *buf 对编译器来说只是一个地址，它并不知道这个地址指向的是一个数组的首元素，还是一个单独的变量。你传入 &receiveByte 和传入 buf[14] 的数组名，在函数里完全一样
@@ -226,23 +233,55 @@ MPU_STATUS MPU6050_SetGyroRange(MPU_GyroFullScaleRange range)
     return statu;
 }
 
-/*校准陀螺仪*/
-void MPU6050_GyroZeroBias(MPU6050_PhysicalData PhysicalData,float *bias_gx,float *bias_gy,float *bias_gz)
+/*计算陀螺仪零偏*/
+MPU_STATUS MPU6050_GyroZeroBias()
 {
-    static float sum_gx = 0.0f;
-    static float sum_gy = 0.0f;
-    static float sum_gz = 0.0f;
-    static uint16_t count = 0;
+    MPU_STATUS statu;
+    MPU6050_RawData rawdata;
+    MPU6050_PhysicalData PhysicalData;
+    float sum_gx = 0.0f;
+    float sum_gy = 0.0f;
+    float sum_gz = 0.0f;
+    uint16_t count = 0;
+    HAL_Delay(500);   //等待mpu6050上电稳定
 
-    sum_gx += PhysicalData.gx;
-    sum_gy += PhysicalData.gy;
-    sum_gz += PhysicalData.gz;
-    count ++;
-
-    if (count == 1000)
+    while(count < 300) 
     {
-        *bias_gx = sum_gx / count;
-        *bias_gy = sum_gy / count;
-        *bias_gz = sum_gz / count; 
+        statu = MPU6050_ReadRawData(&rawdata);
+        if (statu == MPU_OK) 
+        {
+            MPU6050_ConvertRawToPhysicalUnits(rawdata, &PhysicalData);
+            sum_gx += PhysicalData.gx;
+            sum_gy += PhysicalData.gy;
+            sum_gz += PhysicalData.gz;
+            count ++;
+        }
+        else 
+        {
+            return statu;
+        }
+        HAL_Delay(5);
     }
+
+    gyro_bias_gx = sum_gx / count;
+    gyro_bias_gy= sum_gy / count;
+    gyro_bias_gz = sum_gz / count;
+
+    return MPU_OK;
+}
+
+/*校准陀螺仪零偏*/
+void MPU6050_CompensateGyro(MPU6050_PhysicalData *PhysicalData)
+{
+    PhysicalData->gx -= gyro_bias_gx;
+    PhysicalData->gy -= gyro_bias_gy;
+    PhysicalData->gz -= gyro_bias_gz;
+}
+
+/*读取陀螺仪零偏值(只读接口，static变量仍然只在MPU6050.c内部有效)*/
+void MPU6050_GetGyroBias(MPU6050_GyroBias *bias)
+{
+    bias->gx = gyro_bias_gx;
+    bias->gy = gyro_bias_gy;
+    bias->gz = gyro_bias_gz;
 }
