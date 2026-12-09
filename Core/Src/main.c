@@ -67,11 +67,21 @@ void SystemClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
-void CheckAck()
+/*检查是否成功*/
+void CheckMPUStatus(MPU_STATUS statu)
 {
-  if (status != MPU_OK)
+  if (statu != MPU_OK)
   {
-    HAL_UART_Transmit(&huart1, &status, 1, HAL_MAX_DELAY);
+    char text[64];
+
+    int len = snprintf(text, sizeof(text), "MPU6050_ERROR = %d\r\n",(int)statu);
+
+    if (len > 0 && len < sizeof(text))
+    {
+      HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len , HAL_MAX_DELAY); 
+    }
+
+    Error_Handler();
   }
 }
 
@@ -110,27 +120,29 @@ int main(void)
   /* USER CODE BEGIN 2 */
   uint8_t receiveByte;
   char text[128];
+  char text2[128];
   MPU6050_RawData rawdata;
   MPU6050_PhysicalData PhysicalData;
   MPU6050_RedaReg(0x75, &receiveByte,1);      //读取who am i
   //MPU6050_RedaReg(0x6B, &receiveByte,1);    //读取电源管理寄存器
   //HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
-  MPU6050_WriteReg(0x6B,0X01);    //解除睡眠模式
+  CheckMPUStatus(MPU6050_WriteReg(0x6B,0X01));    //解除睡眠模式
   //MPU6050_RedaReg(0x6B, &receiveByte,1);    //读取电源管理寄存器
   //HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
-  MPU6050_SetAccelRange(Range_2g);
-  MPU6050_SetGyroRange(Range_500);
+  CheckMPUStatus(MPU6050_SetAccelRange(Range_2g));
+  CheckMPUStatus(MPU6050_SetGyroRange(Range_500));
 
   uint32_t start = HAL_GetTick();
-  MPU6050_GyroZeroBias();
+  CheckMPUStatus(MPU6050_GyroZeroBias());
   uint32_t elapsed = HAL_GetTick() - start;
 
   /*static变量外部拿不到，通过只读接口取出来*/
   MPU6050_GyroBias gyroBias;
   MPU6050_GetGyroBias(&gyroBias);
 
-  //int len = snprintf(text2, sizeof(text2), "bias_gx:%.6f,bias_gy:%.6f,bias_gz:%.6f,time:%d\n", gyroBias.gx,gyroBias.gy,gyroBias.gz,(int)elapsed);
-  //HAL_UART_Transmit(&huart1, (uint8_t *)text2, (uint16_t)len, HAL_MAX_DELAY);
+  /*打印偏差值*/
+  int len = snprintf(text2, sizeof(text2), "bias_gx:%.6f,bias_gy:%.6f,bias_gz:%.6f,time:%d\n", gyroBias.gx,gyroBias.gy,gyroBias.gz,(int)elapsed);
+  HAL_UART_Transmit(&huart1, (uint8_t *)text2, (uint16_t)len, HAL_MAX_DELAY);
   /* USER CODE END 2 */
 
   /* Infinite loop */

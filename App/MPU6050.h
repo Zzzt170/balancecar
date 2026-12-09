@@ -4,11 +4,11 @@
 #include <stdint.h>
 
 typedef enum{
-    MPU_SLAVE_ADDR_NACK = 0,
+    MPU_OK = 0,
+    MPU_SLAVE_ADDR_NACK,
     MPU_REG_ADDR_NACK,
     MPU_READ_REG_NACK,
     MPU_WRITE_REG_NACK,
-    MPU_OK
 }MPU_STATUS;
 
 typedef enum{
