@@ -30,7 +30,8 @@
 #include "MPU6050.h"
 #include <stdint.h>
 #include <stdio.h>
-#include <string.h> 
+#include <string.h>
+#include <math.h>
 #include <sys/_intsup.h>
 /* USER CODE END Includes */
 
@@ -121,6 +122,7 @@ int main(void)
   uint8_t receiveByte;
   char text[128];
   char text2[128];
+  char text3[20];
   MPU6050_RawData rawdata;
   MPU6050_PhysicalData PhysicalData;
   MPU6050_RedaReg(0x75, &receiveByte,1);      //读取who am i
@@ -131,6 +133,7 @@ int main(void)
   //HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
   CheckMPUStatus(MPU6050_SetAccelRange(Range_2g));
   CheckMPUStatus(MPU6050_SetGyroRange(Range_500));
+  CheckMPUStatus(MPU6050_SetDLPF(Bandwidth_42));
 
   uint32_t start = HAL_GetTick();
   CheckMPUStatus(MPU6050_GyroZeroBias());
@@ -150,6 +153,7 @@ int main(void)
   while (1)
   {
     #if 1
+    //uint32_t start2 = HAL_GetTick();
     if (MPU6050_ReadRawData(&rawdata) == MPU_OK)
     {
       MPU6050_ConvertRawToPhysicalUnits(rawdata, &PhysicalData);
@@ -176,8 +180,12 @@ int main(void)
       }      
 
     }
+    HAL_Delay(1);  //根据gettick测量目前是延时6ms
 
-    HAL_Delay(20);  //延时20ms
+    //uint32_t elapsed2 = HAL_GetTick() - start2;
+    //int len = snprintf(text3, sizeof(text3), "%d\n", (int)elapsed2);
+    //HAL_UART_Transmit(&huart1, (uint8_t *)text3,(uint16_t)len, HAL_MAX_DELAY);
+
     #else
 
     #endif

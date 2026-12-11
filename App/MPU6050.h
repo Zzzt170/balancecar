@@ -9,6 +9,7 @@ typedef enum{
     MPU_REG_ADDR_NACK,
     MPU_READ_REG_NACK,
     MPU_WRITE_REG_NACK,
+    MPR_WRITE_REG_ERROR
 }MPU_STATUS;
 
 typedef enum{
@@ -52,6 +53,17 @@ typedef struct      /*陀螺仪零偏值*/
     float gz;
 }MPU6050_GyroBias;
 
+typedef enum
+{
+    Bandwidth_256 = 0x00,
+    Bandwidth_188 = 0x01,
+    Bandwidth_98 = 0x02,
+    Bandwidth_42 = 0x03,
+    Bandwidth_20 = 0x04,
+    Bandwidth_10 = 0x05,
+    Bandwidth_5 = 0x06
+}DLPF_Bandwidth;
+
 MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *buf,uint8_t len);
 MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte);
 int16_t MPU6050_ConvertToInt16(uint8_t buf1,uint8_t buf2);
@@ -62,5 +74,6 @@ MPU_STATUS MPU6050_SetGyroRange(MPU_GyroFullScaleRange range);
 MPU_STATUS MPU6050_GyroZeroBias();
 void MPU6050_CompensateGyro(MPU6050_PhysicalData *PhysicalData);
 void MPU6050_GetGyroBias(MPU6050_GyroBias *bias);
+MPU_STATUS MPU6050_SetDLPF(DLPF_Bandwidth Bandwidth);
 
 #endif

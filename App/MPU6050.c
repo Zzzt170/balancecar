@@ -285,3 +285,26 @@ void MPU6050_GetGyroBias(MPU6050_GyroBias *bias)
     bias->gy = gyro_bias_gy;
     bias->gz = gyro_bias_gz;
 }
+
+/*开启DLPF低通滤波器*/
+MPU_STATUS MPU6050_SetDLPF(DLPF_Bandwidth Bandwidth)
+{
+    MPU_STATUS statu;
+    uint8_t receiveByte;
+    statu = MPU6050_WriteReg(0x1A, (uint8_t)Bandwidth);
+    if (statu != MPU_OK) 
+    {
+        return statu;
+    }
+
+    statu = MPU6050_RedaReg(0x1A, &receiveByte, 1);
+    if (statu != MPU_OK) 
+    {
+        return statu;
+    }
+    if ((receiveByte & 0x07) != (uint8_t)Bandwidth)   /*0x1A 的 DLPF_CFG 在 bit[2:0]，掩码是 0x07 不是 0x04*/
+    {
+        statu = MPR_WRITE_REG_ERROR;
+    }
+    return statu;
+}
