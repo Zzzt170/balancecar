@@ -19,8 +19,8 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "stm32f1xx_hal.h"
-#include "stm32f1xx_hal_def.h"
-#include "stm32f1xx_hal_uart.h"
+#include "stm32f1xx_hal_tim.h"
+#include "tim.h"
 #include "usart.h"
 #include "gpio.h"
 
@@ -57,6 +57,10 @@ uint8_t ackbit = 2;
 uint8_t receivebyte;
 char ack[] = "no ack";
 MPU_STATUS status;
+volatile float Acce_Angle;
+volatile float Gyro_Angle = 0;
+MPU6050_RawData rawdata;
+MPU6050_PhysicalData PhysicalData;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -118,13 +122,12 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_USART1_UART_Init();
+  MX_TIM1_Init();
   /* USER CODE BEGIN 2 */
   uint8_t receiveByte;
   char text[128];
   char text2[128];
   char text3[20];
-  MPU6050_RawData rawdata;
-  MPU6050_PhysicalData PhysicalData;
   MPU6050_RedaReg(0x75, &receiveByte,1);      //读取who am i
   //MPU6050_RedaReg(0x6B, &receiveByte,1);    //读取电源管理寄存器
   //HAL_UART_Transmit(&huart1, &receiveByte, 1, HAL_MAX_DELAY);
@@ -143,7 +146,9 @@ int main(void)
   MPU6050_GyroBias gyroBias;
   MPU6050_GetGyroBias(&gyroBias);
 
-  /*打印偏差值*/
+  HAL_TIM_Base_Start_IT(&htim1);
+
+  /*打印偏差值 用时2301ms*/
   int len = snprintf(text2, sizeof(text2), "bias_gx:%.6f,bias_gy:%.6f,bias_gz:%.6f,time:%d\n", gyroBias.gx,gyroBias.gy,gyroBias.gz,(int)elapsed);
   HAL_UART_Transmit(&huart1, (uint8_t *)text2, (uint16_t)len, HAL_MAX_DELAY);
   /* USER CODE END 2 */
@@ -152,43 +157,34 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    #if 1
     //uint32_t start2 = HAL_GetTick();
-    if (MPU6050_ReadRawData(&rawdata) == MPU_OK)
+
+    /*打印原始数据*/
+    //int len = sniprintf(text, sizeof(text), "ax:%d ay:%d az:%d gx:%d gy:%d gz:%d\r\n", (int)rawdata.ax,(int)rawdata.ay,(int)rawdata.az,(int)rawdata.gx,(int)rawdata.gy,(int)rawdata.gz);
+
+    /*打印原始数据到vofa的格式*/
+    //int len = sniprintf(text, sizeof(text), "%d,%d,%d,%d,%d,%d\n", (int)rawdata.ax,(int)rawdata.ay,(int)rawdata.az,(int)rawdata.gx,(int)rawdata.gy,(int)rawdata.gz);
+
+    /*打印物理量数据*/
+    //int len = snprintf(text, sizeof(text), "ax:%.3f ay:%.3f az:%.3f gx:%.3f gy:%.3f gz:%.3f\r\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz);
+
+    /*打印物理量数据到vofa的格式*/
+    int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,Acce_Angle,Gyro_Angle);
+
+    /*打印为校准和已校准的陀螺仪数据*/
+    //int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,PhysicalData.gx - gyroBias.gx,PhysicalData.gy - gyroBias.gy,PhysicalData.gz - gyroBias.gz);
+
+    if (len < 128) 
     {
-      MPU6050_ConvertRawToPhysicalUnits(rawdata, &PhysicalData);
-      MPU6050_CompensateGyro(&PhysicalData);
+      HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多 结果是这块板子坏了 换过板子读数正常
+    }      
 
-      /*打印原始数据*/
-      //int len = sniprintf(text, sizeof(text), "ax:%d ay:%d az:%d gx:%d gy:%d gz:%d\r\n", (int)rawdata.ax,(int)rawdata.ay,(int)rawdata.az,(int)rawdata.gx,(int)rawdata.gy,(int)rawdata.gz);
-
-      /*打印原始数据到vofa的格式*/
-      //int len = sniprintf(text, sizeof(text), "%d,%d,%d,%d,%d,%d\n", (int)rawdata.ax,(int)rawdata.ay,(int)rawdata.az,(int)rawdata.gx,(int)rawdata.gy,(int)rawdata.gz);
-
-      /*打印物理量数据*/
-      //int len = snprintf(text, sizeof(text), "ax:%.3f ay:%.3f az:%.3f gx:%.3f gy:%.3f gz:%.3f\r\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz);
-
-      /*打印物理量数据到vofa的格式*/
-      int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz);
-
-      /*打印为校准和已校准的陀螺仪数据*/
-      //int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,PhysicalData.gx - gyroBias.gx,PhysicalData.gy - gyroBias.gy,PhysicalData.gz - gyroBias.gz);
-
-      if (len < 128) 
-      {
-        HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多 结果是这块板子坏了 换过板子读数正常
-      }      
-
-    }
-    HAL_Delay(1);  //根据gettick测量目前是延时6ms
+    HAL_Delay(5);
 
     //uint32_t elapsed2 = HAL_GetTick() - start2;
-    //int len = snprintf(text3, sizeof(text3), "%d\n", (int)elapsed2);
-    //HAL_UART_Transmit(&huart1, (uint8_t *)text3,(uint16_t)len, HAL_MAX_DELAY);
+    //int len2 = snprintf(text3, sizeof(text3), "%d\n", (int)elapsed2);
+    //HAL_UART_Transmit(&huart1, (uint8_t *)text3,(uint16_t)len2, HAL_MAX_DELAY);
 
-    #else
-
-    #endif
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -236,6 +232,32 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim == &htim1)
+  {
+    static uint8_t count1 = 0;
+    count1 ++;
+    if (count1 == 5)
+    {
+      if (MPU6050_ReadRawData(&rawdata) == MPU_OK)
+      {
+          MPU6050_ConvertRawToPhysicalUnits(rawdata, &PhysicalData);
+          MPU6050_CompensateGyro(&PhysicalData);
+
+          Acce_Angle = atan2f(-PhysicalData.ay, PhysicalData.az)
+                      * 180.0f / 3.1415926f;
+
+          
+      }
+
+      Gyro_Angle += (-PhysicalData.gx) * 0.005f;
+
+      count1 = 0;
+    }
+  }
+}
 
 /* USER CODE END 4 */
 
