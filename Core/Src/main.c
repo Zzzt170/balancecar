@@ -60,6 +60,8 @@ MPU_STATUS status;
 volatile float Acce_Angle;
 volatile float Acce_Angle_raw;
 volatile float Gyro_Angle = 0;
+volatile float HighPass_Angle;
+volatile float Fusion_Angle;
 MPU6050_RawData rawdata;
 MPU6050_PhysicalData PhysicalData;
 /* USER CODE END PV */
@@ -170,7 +172,10 @@ int main(void)
     //int len = snprintf(text, sizeof(text), "ax:%.3f ay:%.3f az:%.3f gx:%.3f gy:%.3f gz:%.3f\r\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz);
 
     /*打印物理量数据到vofa的格式*/
-    int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,Acce_Angle_raw,Acce_Angle,Gyro_Angle);
+    //int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,Acce_Angle_raw,Acce_Angle,Gyro_Angle,Fusion_Angle);
+    int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f\n", Acce_Angle_raw,Acce_Angle,Gyro_Angle,HighPass_Angle,Fusion_Angle);
+
+    /*打印为校准和已校准的陀螺仪数据*/
 
     /*打印为校准和已校准的陀螺仪数据*/
     //int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,PhysicalData.gx - gyroBias.gx,PhysicalData.gy - gyroBias.gy,PhysicalData.gz - gyroBias.gz);
@@ -248,22 +253,32 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
           MPU6050_ConvertRawToPhysicalUnits(rawdata, &PhysicalData);
           MPU6050_CompensateGyro(&PhysicalData);
 
+          /*加速度计原始角度*/
           Acce_Angle_raw = atan2f(-PhysicalData.ay, PhysicalData.az)
                       * 180.0f / 3.1415926f;
 
           if (first == 0)
           {
+            /*初始化滤波角度*/
             Acce_Angle = Acce_Angle_raw;
+            Fusion_Angle = Acce_Angle_raw;
             first = 1;
           }
           else
           {
+            /*加速度计一阶低通滤波*/
             Acce_Angle += (1.0f - alpha)*(Acce_Angle_raw - Acce_Angle);
+
+            /*陀螺仪独立积分角度*/
+            Gyro_Angle += (-PhysicalData.gx) * 0.005f;
+
+            /*互补滤波角度*/
+            Fusion_Angle = alpha * (Fusion_Angle + (-PhysicalData.gx) * 0.005f) + (1.0f - alpha)*Acce_Angle_raw;
+
+            /*陀螺仪高通滤波*/
+            HighPass_Angle = Fusion_Angle - Acce_Angle;
           }
       }
-
-      Gyro_Angle += (-PhysicalData.gx) * 0.005f;
-
       count1 = 0;
     }
   }
