@@ -42,7 +42,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define alpha  0.9f
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -58,6 +58,7 @@ uint8_t receivebyte;
 char ack[] = "no ack";
 MPU_STATUS status;
 volatile float Acce_Angle;
+volatile float Acce_Angle_raw;
 volatile float Gyro_Angle = 0;
 MPU6050_RawData rawdata;
 MPU6050_PhysicalData PhysicalData;
@@ -169,7 +170,7 @@ int main(void)
     //int len = snprintf(text, sizeof(text), "ax:%.3f ay:%.3f az:%.3f gx:%.3f gy:%.3f gz:%.3f\r\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz);
 
     /*打印物理量数据到vofa的格式*/
-    int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,Acce_Angle,Gyro_Angle);
+    int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,Acce_Angle_raw,Acce_Angle,Gyro_Angle);
 
     /*打印为校准和已校准的陀螺仪数据*/
     //int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,PhysicalData.gx - gyroBias.gx,PhysicalData.gy - gyroBias.gy,PhysicalData.gz - gyroBias.gz);
@@ -238,6 +239,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
   if (htim == &htim1)
   {
     static uint8_t count1 = 0;
+    static uint8_t first = 0;
     count1 ++;
     if (count1 == 5)
     {
@@ -246,10 +248,18 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
           MPU6050_ConvertRawToPhysicalUnits(rawdata, &PhysicalData);
           MPU6050_CompensateGyro(&PhysicalData);
 
-          Acce_Angle = atan2f(-PhysicalData.ay, PhysicalData.az)
+          Acce_Angle_raw = atan2f(-PhysicalData.ay, PhysicalData.az)
                       * 180.0f / 3.1415926f;
 
-          
+          if (first == 0)
+          {
+            Acce_Angle = Acce_Angle_raw;
+            first = 1;
+          }
+          else
+          {
+            Acce_Angle += (1.0f - alpha)*(Acce_Angle_raw - Acce_Angle);
+          }
       }
 
       Gyro_Angle += (-PhysicalData.gx) * 0.005f;
