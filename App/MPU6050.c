@@ -24,7 +24,7 @@ static volatile uint8_t residual_bias_done = 0;
 /*进一步优化了该函数，可以实现通用的寄存器读取，传入数组的首地址*/
 /*uint8_t *buf 对编译器来说只是一个地址，它并不知道这个地址指向的是一个数组的首元素，还是一个单独的变量。你传入 &receiveByte 和传入 buf[14] 的数组名，在函数里完全一样
 如果len等于1，函数里 buf[0] 就是 receiveByte，等价于 receiveByte = I2C_ReadByte();*/
-MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *buf,uint8_t len)
+MPU_STATUS MPU6050_ReadReg(uint8_t reg,uint8_t *buf,uint8_t len)
 {
     uint8_t ackbit;
     I2C_Start();
@@ -150,7 +150,7 @@ MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata)
 #else             /*写了通用的读寄存器函数 就可以直接复用他*/
     uint8_t buf[14];        
     MPU_STATUS  statu;
-    statu = MPU6050_RedaReg(0X3b, buf, 14);
+    statu = MPU6050_ReadReg(0X3b, buf, 14);
     if (statu != MPU_OK) {
         return statu;
     }    
@@ -239,7 +239,7 @@ MPU_STATUS MPU6050_SetGyroRange(MPU_GyroFullScaleRange range)
     return statu;
 }
 
-/*计算陀螺仪零偏*/
+/*计算陀螺仪零偏 用gettick函数测量过时间 用时2301ms*/
 MPU_STATUS MPU6050_GyroZeroBias()
 {
     MPU_STATUS statu;
@@ -303,7 +303,7 @@ MPU_STATUS MPU6050_SetDLPF(DLPF_Bandwidth Bandwidth)
         return statu;
     }
 
-    statu = MPU6050_RedaReg(0x1A, &receiveByte, 1);
+    statu = MPU6050_ReadReg(0x1A, &receiveByte, 1);
     if (statu != MPU_OK) 
     {
         return statu;
@@ -340,4 +340,82 @@ void MPU6050_MeasureResidualBias(float gx,float *residual_bias)
 uint8_t MPU6050_IsResidualBiasDone(void)
 {
     return residual_bias_done;
+}
+
+MPU_STATUS MPU6050_Init(void)
+{
+    MPU_STATUS status;
+    uint8_t receiveByte;
+
+    /* 读取设备身份 */
+    status = MPU6050_ReadReg(0x75, &receiveByte, 1);
+    if (status != MPU_OK)
+    {
+        return status;
+    }
+
+    /* 检查设备身份 */
+    if (receiveByte != 0x68)
+    {
+        return MPU_WHO_AM_I_ERROR;
+    }
+
+    /* 解除睡眠模式 */
+    status = MPU6050_WriteReg(0x6B, 0x01);
+    if (status != MPU_OK)
+    {
+        return status;
+    }
+
+    /* 设置加速度计量程 */
+    status = MPU6050_SetAccelRange(Range_2g);
+    if (status != MPU_OK)
+    {
+        return status;
+    }
+
+    /* 设置陀螺仪量程 */
+    status = MPU6050_SetGyroRange(Range_500);
+    if (status != MPU_OK)
+    {
+        return status;
+    }
+
+    /* 设置数字低通滤波器 */
+    status = MPU6050_SetDLPF(Bandwidth_42);
+    if (status != MPU_OK)
+    {
+        return status;
+    }
+
+    /* 计算陀螺仪零偏 */
+    return MPU6050_GyroZeroBias();
+}
+
+MPU_STATUS MPU6050_GetData(MPU6050_PhysicalData *PhysicalData)
+{
+    MPU_STATUS status;
+    MPU6050_RawData rawdata;
+
+    /* 检查指针 */
+    if (PhysicalData == NULL)
+    {
+        return MPU_INVALID_PARAM;
+    }
+
+    /* 读取原始数据 */
+    status = MPU6050_ReadRawData(&rawdata);
+
+    if (status != MPU_OK)
+    {
+        return status;
+    }
+
+    /* 转换物理量 */
+    MPU6050_ConvertRawToPhysicalUnits(rawdata, PhysicalData);
+
+    /* 补偿陀螺仪零偏 */
+    MPU6050_CompensateGyro(PhysicalData);
+
+    return MPU_OK;
 }

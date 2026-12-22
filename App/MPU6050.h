@@ -9,7 +9,9 @@ typedef enum{
     MPU_REG_ADDR_NACK,
     MPU_READ_REG_NACK,
     MPU_WRITE_REG_NACK,
-    MPR_WRITE_REG_ERROR
+    MPR_WRITE_REG_ERROR,
+    MPU_WHO_AM_I_ERROR,  //通信成功，但设备身份不符合预期
+    MPU_INVALID_PARAM  //调用者传入了非法参数，例如空指针
 }MPU_STATUS;
 
 typedef enum{
@@ -64,7 +66,7 @@ typedef enum
     Bandwidth_5 = 0x06
 }DLPF_Bandwidth;
 
-MPU_STATUS MPU6050_RedaReg(uint8_t reg,uint8_t *buf,uint8_t len);
+MPU_STATUS MPU6050_ReadReg(uint8_t reg,uint8_t *buf,uint8_t len);
 MPU_STATUS MPU6050_WriteReg(uint8_t reg,uint8_t sendByte);
 int16_t MPU6050_ConvertToInt16(uint8_t buf1,uint8_t buf2);
 MPU_STATUS MPU6050_ReadRawData(MPU6050_RawData *rawdata);
@@ -77,4 +79,6 @@ void MPU6050_GetGyroBias(MPU6050_GyroBias *bias);
 MPU_STATUS MPU6050_SetDLPF(DLPF_Bandwidth Bandwidth);
 void MPU6050_MeasureResidualBias(float gx,float *residual_bias);
 uint8_t MPU6050_IsResidualBiasDone(void);
+MPU_STATUS MPU6050_Init(void);
+MPU_STATUS MPU6050_GetData(MPU6050_PhysicalData *PhysicalData);
 #endif

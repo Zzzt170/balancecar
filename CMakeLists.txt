@@ -52,6 +52,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     App/MyI2C.c
     App/MPU6050.c
+    App/Attitude.c
 )
 
 # Add include paths
