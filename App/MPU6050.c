@@ -14,6 +14,12 @@ static float gyro_bias_gx = 0.0f;
 static float gyro_bias_gy = 0.0f;
 static float gyro_bias_gz = 0.0f;
 
+/*陀螺仪残余零偏计算*/
+static float sum_gx = 0.0f;       // 角速度累加值
+static uint32_t sample_count = 0; // 有效采样次数
+static uint8_t group_count = 0;   // 已完成测量组数
+/* 残余零偏测量完成标志，中断里置位，主循环里查询 */
+static volatile uint8_t residual_bias_done = 0;
 
 /*进一步优化了该函数，可以实现通用的寄存器读取，传入数组的首地址*/
 /*uint8_t *buf 对编译器来说只是一个地址，它并不知道这个地址指向的是一个数组的首元素，还是一个单独的变量。你传入 &receiveByte 和传入 buf[14] 的数组名，在函数里完全一样
@@ -307,4 +313,31 @@ MPU_STATUS MPU6050_SetDLPF(DLPF_Bandwidth Bandwidth)
         statu = MPR_WRITE_REG_ERROR;
     }
     return statu;
+}
+
+/*计算残余零偏*/
+void MPU6050_MeasureResidualBias(float gx,float *residual_bias)
+{
+    if (sample_count < 6000 && group_count < 10) 
+    {
+        sum_gx += gx;
+        sample_count++;
+    }
+    if (sample_count == 6000)
+    {
+        residual_bias[group_count] = sum_gx / 6000.0f;
+        group_count++;
+        sample_count =0;
+        sum_gx = 0;   
+        
+        if (group_count >= 10)
+        {
+            residual_bias_done = 1;
+        }
+    }
+}
+
+uint8_t MPU6050_IsResidualBiasDone(void)
+{
+    return residual_bias_done;
 }

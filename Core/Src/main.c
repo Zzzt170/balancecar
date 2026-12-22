@@ -62,8 +62,10 @@ volatile float Acce_Angle_raw;
 volatile float Gyro_Angle = 0;
 volatile float HighPass_Angle;
 volatile float Fusion_Angle;
+float residual_bias[10];
 MPU6050_RawData rawdata;
 MPU6050_PhysicalData PhysicalData;
+uint8_t bias_printed = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -173,17 +175,30 @@ int main(void)
 
     /*打印物理量数据到vofa的格式*/
     //int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.ax,PhysicalData.ay,PhysicalData.az,PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,Acce_Angle_raw,Acce_Angle,Gyro_Angle,Fusion_Angle);
-    int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f\n", Acce_Angle_raw,Acce_Angle,Gyro_Angle,HighPass_Angle,Fusion_Angle);
+    //int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f\n", Acce_Angle_raw,Acce_Angle,Gyro_Angle,HighPass_Angle,Fusion_Angle);
 
     /*打印为校准和已校准的陀螺仪数据*/
 
     /*打印为校准和已校准的陀螺仪数据*/
     //int len = snprintf(text, sizeof(text), "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", PhysicalData.gx,PhysicalData.gy,PhysicalData.gz,PhysicalData.gx - gyroBias.gx,PhysicalData.gy - gyroBias.gy,PhysicalData.gz - gyroBias.gz);
 
-    if (len < 128) 
+    //if (len < 128) 
+    //{
+    //  HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多 结果是这块板子坏了 换过板子读数正常
+    //}      
+
+    /*打印残余零偏*/
+    if (!bias_printed && MPU6050_IsResidualBiasDone())
     {
-      HAL_UART_Transmit(&huart1, (uint8_t *)text,(uint16_t)len, HAL_MAX_DELAY);   //读取的正平放是14000多 反平放是19000多 结果是这块板子坏了 换过板子读数正常
-    }      
+      bias_printed = 1;
+      int len = snprintf(text, sizeof(text),
+            "%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\n",
+            residual_bias[0], residual_bias[1], residual_bias[2],
+            residual_bias[3], residual_bias[4], residual_bias[5],
+            residual_bias[6], residual_bias[7], residual_bias[8],
+            residual_bias[9]);
+        HAL_UART_Transmit(&huart1, (uint8_t *)text, (uint16_t)len, HAL_MAX_DELAY);
+    }
 
     HAL_Delay(5);
 
@@ -277,6 +292,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 
             /*陀螺仪高通滤波*/
             HighPass_Angle = Fusion_Angle - Acce_Angle;
+
+            MPU6050_MeasureResidualBias(PhysicalData.gx,residual_bias);
           }
       }
       count1 = 0;

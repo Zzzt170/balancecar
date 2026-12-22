@@ -75,5 +75,6 @@ MPU_STATUS MPU6050_GyroZeroBias();
 void MPU6050_CompensateGyro(MPU6050_PhysicalData *PhysicalData);
 void MPU6050_GetGyroBias(MPU6050_GyroBias *bias);
 MPU_STATUS MPU6050_SetDLPF(DLPF_Bandwidth Bandwidth);
-
+void MPU6050_MeasureResidualBias(float gx,float *residual_bias);
+uint8_t MPU6050_IsResidualBiasDone(void);
 #endif
